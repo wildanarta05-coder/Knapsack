@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tugas Besar AKA — 0/1 Knapsack Optimasi Portofolio (IF-49-09)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div>
+          <div class="brand-kicker">Tugas Besar Analisis Kompleksitas Algoritma • Semester 3 (IF-49-09 / YRM)</div>
+          <h1 class="header-title">Optimasi Portofolio Investasi &amp; Tabungan — 0/1 Knapsack</h1>
+          <p class="header-subtitle">Perbandingan Efisiensi <strong>Iteratif (Bottom-Up DP)</strong> vs <strong>Rekursif (Top-Down Memoization &amp; Naif)</strong> • Kompleksitas Teoretis O(n·W)</p>
+        </div>
+        <div class="header-actions no-print">
+          <button id="btn-presenter" class="btn-ghost" title="Shortcut: tombol P">🎤 Mode Presentasi</button>
+          <button id="btn-theme" class="btn-ghost" title="Shortcut: tombol D">🌙 Mode Gelap</button>
+        </div>
+      </div>
+
+      <div class="status-strip">
+        <div><span id="status-dot" class="status-dot"></span><span id="status-text">Memuat dataset...</span></div>
+        <div style="opacity:0.85;">Shortcut Presentasi: <strong>1–5</strong> pindah tab • <strong>P</strong> mode proyektor • <strong>D</strong> mode gelap</div>
+      </div>
+
+      <nav class="tab-nav no-print" aria-label="Navigasi utama">
+        <button class="tab-btn active" data-tab="overview"><span class="tab-num">1</span>Ringkasan &amp; Demo Konsep</button>
+        <button class="tab-btn" data-tab="benchmark"><span class="tab-num">2</span>Benchmark &amp; Grafik</button>
+        <button class="tab-btn" data-tab="skenario"><span class="tab-num">3</span>Best vs Worst Case</button>
+        <button class="tab-btn" data-tab="single"><span class="tab-num">4</span>Uji Portofolio</button>
+        <button class="tab-btn" data-tab="teori"><span class="tab-num">5</span>Pseudocode, Teori &amp; Q&amp;A</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== PRESENTER BAR ==================== -->
+  <div class="presenter-bar no-print">
+    <div class="presenter-bar-inner">
+      <div id="presenter-step-text">Langkah 1/5 — Jelaskan studi kasus perbankan, aturan pemetaan Amount → w_i &amp; Yield → v_i, lalu tampilkan demo tabel DP mini.</div>
+      <div style="font-size:0.78rem;color:var(--text-subtle);">Ukuran teks diperbesar agar nyaman terbaca di proyektor kelas.</div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="container">
+
+    <!-- ======== TAB 1: RINGKASAN & DEMO KONSEP ======== -->
+    <section id="tab-overview" class="tab-panel active">
+      <div class="card">
+        <h2 class="card-title">Alur Presentasi Cepat (Klik Kartu untuk Berpindah)</h2>
+        <p class="card-desc">Studi kasus Topik 47 (Baris 51): menentukan kombinasi produk investasi/tabungan optimal dalam batas modal nasabah <strong>W</strong> menggunakan dataset <em>Credit Card Fraud Detection (Kaggle: mlg-ulb/creditcardfraud)</em>.</p>
+
+        <div class="step-cards">
+          <div class="step-card" data-jump="overview">
+            <strong>1. Pahami Masalah</strong>
+            <span>Pemetaan dataset transaksi ke bobot modal (wᵢ) &amp; keuntungan (vᵢ) + animasi tabel DP mini.</span>
+          </div>
+          <div class="step-card" data-jump="benchmark">
+            <strong>2. Bandingkan Performa</strong>
+            <span>Tabel &amp; grafik running time (linear/log₁₀) + bukti pseudo-polynomial O(n·W).</span>
+          </div>
+          <div class="step-card" data-jump="skenario">
+            <strong>3. Best vs Worst Case</strong>
+            <span>Bukti pruning Top-Down Memo &amp; perbedaan Array Penuh vs Sparse Map.</span>
+          </div>
+          <div class="step-card" data-jump="single">
+            <strong>4. Demo Pilihan Dosen</strong>
+            <span>Uji n &amp; W bebas, lihat produk mana saja yang masuk portofolio optimal.</span>
+          </div>
+          <div class="step-card" data-jump="teori">
+            <strong>5. Teori &amp; Tanya Jawab</strong>
+            <span>Pseudocode, notasi sigma, relasi rekurensi, serta jawaban pertanyaan dosen AKA.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Upload Dataset Kaggle -->
+        <div class="card">
+          <h2 class="card-title">Sumber Dataset (Otomatis Siap / Upload CSV Asli)</h2>
+          <p class="card-desc">Saat dibuka, aplikasi langsung memakai simulasi deterministik agar demo instan. Untuk data final laporan, seret file <code>creditcard.csv</code> (atau <code>contoh_format_creditcard.csv</code>) ke kotak di bawah.</p>
+
+          <div id="csv-dropzone" class="dropzone">
+            <p style="margin:0 0 8px;font-weight:600;">Seret file CSV ke sini atau pilih lewat tombol:</p>
+            <input type="file" id="input-csv" accept=".csv" style="max-width:320px;margin:0 auto;">
+            <div class="grid-2" style="margin-top:10px;text-align:left;gap:10px;">
+              <div>
+                <label class="form-label" for="cfg-skala">Faktor Skala Pembagi Amount</label>
+                <input type="number" id="cfg-skala" value="10" min="0.1" step="1">
+              </div>
+              <div>
+                <label class="form-label" for="cfg-maks-csv">Maks Transaksi Valid Dimuat</label>
+                <input type="number" id="cfg-maks-csv" value="6000" min="200" max="25000" step="500">
+              </div>
+            </div>
+            <div id="upload-progress-wrap" class="progress-wrap"><div id="upload-progress-fill" class="progress-fill"></div></div>
+            <p id="upload-status" style="margin:10px 0 0;font-size:0.82rem;color:var(--text-muted);">Status: menggunakan simulasi deterministik (siap demo tanpa upload).</p>
+          </div>
+        </div>
+
+        <!-- Aturan Transformasi -->
+        <div class="card">
+          <h2 class="card-title">Aturan Pemetaan Dataset ke 0/1 Knapsack</h2>
+          <p class="card-desc">Karena dataset transaksi kartu kredit tidak punya kolom imbal hasil produk, transformasi berikut dibuat deterministik agar eksperimen selalu dapat diulang (<em>reproducible</em>):</p>
+          <div class="math-box">1. Filter produk aman  : Class == 0  dan  Amount &gt; 0
+2. Modal / Bobot (w_i) : max(1, round(Amount / skala))
+3. Yield (2% – 15%)    : 0.02 + 0.13 × sigmoid(0.4·V1 + 0.35·V2 + 0.25·V3)
+4. Imbal Hasil (v_i)   : round(Amount × Yield, 2)</div>
+          <div class="callout" style="margin-bottom:0;">
+            <strong>Kenapa perlu dibagi faktor skala?</strong> Indeks array DP wajib bilangan bulat non-negatif. Tanpa pembagian skala, transaksi bernilai ribuan membuat kapasitas <em>W</em> membengkak jutaan dan menyedot RAM secara berlebihan.
+          </div>
+        </div>
+      </div>
+
+      <!-- Visualizer Mini DP Table -->
+      <div class="card">
+        <div class="card-title">
+          <span>Demo Interaktif: Cara Kerja Tabel DP 0/1 Knapsack (5 Produk, W = 7)</span>
+          <div class="btn-group no-print">
+            <button id="btn-mini-reset" class="btn btn-secondary btn-sm">⟲ Reset</button>
+            <button id="btn-mini-back" class="btn btn-secondary btn-sm">← Mundur</button>
+            <button id="btn-mini-step" class="btn btn-primary btn-sm">Langkah →</button>
+            <button id="btn-mini-play" class="btn btn-secondary btn-sm">▶ Putar Otomatis</button>
+            <button id="btn-mini-finish" class="btn btn-secondary btn-sm">⏭ Langsung Selesai</button>
+          </div>
+        </div>
+        <p class="card-desc">Gunakan demo kecil ini di awal presentasi untuk menjelaskan kepada kelas bagaimana sel <code>K(i, w)</code> diisi satu per satu lalu ditelusuri balik (<em>backtracking</em>) untuk memilih produk optimal.</p>
+        <div id="mini-dp-container"></div>
+        <div id="mini-dp-status" class="callout ok" style="margin-bottom:0;"></div>
+      </div>
+    </section>
+
+    <!-- ======== TAB 2: BENCHMARK & GRAFIK ======== -->
+    <section id="tab-benchmark" class="tab-panel">
+      <div class="grid-sidebar">
+        <!-- Sidebar Kontrol -->
+        <aside class="card no-print">
+          <h2 class="card-title">Kontrol Pengujian</h2>
+          <p class="card-desc">Pilih algoritma, mode pengujian, dan variasi ukuran input.</p>
+
+          <div class="form-group">
+            <label class="form-label" for="cfg-mode">Mode Pengujian</label>
+            <select id="cfg-mode">
+              <option value="n">Variasi n (Kapasitas W tetap)</option>
+              <option value="pseudo">Uji Pseudo-Polynomial (Variasi W, n tetap)</option>
+            </select>
+          </div>
+
+          <div id="group-mode-n">
+            <div class="form-group">
+              <label class="form-label" for="cfg-preset">Preset Ukuran Input n</label>
+              <select id="cfg-preset">
+                <option value="demo">Demo Cepat Presentasi (5 .. 500)</option>
+                <option value="standar">Standar Lengkap (1 .. 1500)</option>
+                <option value="naif">Kontras Eksponensial Naif (4 .. 22)</option>
+                <option value="custom">Input Manual (pisah koma)</option>
+              </select>
+            </div>
+            <div id="group-n-custom" class="form-group" style="display:none;">
+              <label class="form-label" for="cfg-n-custom">Daftar n (maks 2200)</label>
+              <input type="text" id="cfg-n-custom" value="5, 10, 20, 50, 100, 300, 600">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="cfg-W-tetap">Kapasitas Modal W Tetap</label>
+              <input type="number" id="cfg-W-tetap" value="200" min="10" max="5000">
+            </div>
+          </div>
+
+          <div id="group-mode-pseudo" style="display:none;">
+            <div class="form-group">
+              <label class="form-label" for="cfg-n-tetap">Jumlah Produk n Tetap</label>
+              <input type="number" id="cfg-n-tetap" value="150" min="10" max="1000">
+              <span class="form-hint">W otomatis diuji pada: 25, 50, 100, 200, 400, 800, 1600.</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfg-skenario">Skenario Distribusi Bobot</label>
+            <select id="cfg-skenario">
+              <option value="normal">Normal (Dataset Asli/Simulasi)</option>
+              <option value="best">Best Case (Semua w_i &gt; W)</option>
+              <option value="worst">Worst Case (w_i kecil &amp; beragam)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfg-memo-mode">Implementasi Memoization</label>
+            <select id="cfg-memo-mode">
+              <option value="array">Array Penuh Float64Array (Standar)</option>
+              <option value="sparse">Sparse Map (Tanpa Init Penuh)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cfg-runs">Pengulangan per Titik (Mean/Median)</label>
+            <input type="number" id="cfg-runs" value="5" min="1" max="20">
+          </div>
+
+          <div class="form-group">
+            <span class="form-label">Algoritma yang Dijalankan</span>
+            <label class="checkbox-row"><input type="checkbox" id="chk-iter" checked><span class="badge badge-iter">Iteratif</span> Bottom-Up DP</label>
+            <label class="checkbox-row"><input type="checkbox" id="chk-memo" checked><span class="badge badge-memo">Rekursif</span> Top-Down Memo</label>
+            <label class="checkbox-row"><input type="checkbox" id="chk-naive" checked><span class="badge badge-naive">Naif O(2ⁿ)</span> (aman s.d. n=22)</label>
+          </div>
+
+          <button id="btn-run-batch" class="btn btn-primary btn-block">▶ Jalankan Benchmark</button>
+          <div id="batch-progress-wrap" class="progress-wrap"><div id="batch-progress-fill" class="progress-fill"></div></div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+          <div class="btn-group">
+            <button id="btn-export-csv" class="btn btn-secondary btn-sm">📥 CSV</button>
+            <button id="btn-export-png" class="btn btn-secondary btn-sm">🖼 PNG</button>
+            <button id="btn-export-svg" class="btn btn-secondary btn-sm">📐 SVG</button>
+          </div>
+        </aside>
+
+        <!-- Area Hasil Grafik & Tabel -->
+        <div>
+          <div class="grid-4" style="margin-bottom:16px;">
+            <div class="kpi-card iter">
+              <div class="kpi-label">Iteratif (Titik Akhir)</div>
+              <div id="kpi-iter-val" class="kpi-value">—</div>
+              <div id="kpi-iter-sub" class="kpi-sub">—</div>
+            </div>
+            <div class="kpi-card memo">
+              <div class="kpi-label">Rekursif Memo (Akhir)</div>
+              <div id="kpi-memo-val" class="kpi-value">—</div>
+              <div id="kpi-memo-sub" class="kpi-sub">—</div>
+            </div>
+            <div class="kpi-card naive">
+              <div class="kpi-label">Rekursif Naif O(2ⁿ)</div>
+              <div id="kpi-naive-val" class="kpi-value">—</div>
+              <div id="kpi-naive-sub" class="kpi-sub">—</div>
+            </div>
+            <div class="kpi-card ok">
+              <div class="kpi-label">Validasi MaxProfit</div>
+              <div id="kpi-valid-val" class="kpi-value">—</div>
+              <div id="kpi-valid-sub" class="kpi-sub">—</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Grafik Perbandingan (Interaktif — Arahkan Kursor ke Titik)</span>
+              <div class="btn-group no-print">
+                <div class="seg-toggle">
+                  <button class="active" data-chart-metrik="waktu">Waktu (ms)</button>
+                  <button data-chart-metrik="ops">Jumlah Operasi</button>
+                </div>
+                <div class="seg-toggle">
+                  <button class="active" data-chart-skala="linear">Linear</button>
+                  <button data-chart-skala="log">Log₁₀</button>
+                </div>
+                <div class="seg-toggle">
+                  <button class="active" data-chart-stat="mean">Mean</button>
+                  <button data-chart-stat="median">Median</button>
+                </div>
+              </div>
+            </div>
+            <div id="main-chart-container" class="chart-box"></div>
+            <p class="form-hint" style="margin-top:8px;">Tip presentasi: klik tombol <strong>Log₁₀</strong> atau <strong>Jumlah Operasi</strong> agar perbedaan antara kurva <em>O(n·W)</em> dan ledakan eksponensial <em>O(2ⁿ)</em> langsung terlihat tajam di proyektor!</p>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Analisis Otomatis Hasil Pengujian</h2>
+            <div id="insight-box" class="callout" style="margin:6px 0 0;">Menunggu hasil benchmark...</div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Tabel Perbandingan Running Time &amp; Operasi</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>n</th>
+                    <th>W</th>
+                    <th>Iteratif</th>
+                    <th>Rek. Memo</th>
+                    <th>Rek. Naif</th>
+                    <th>Ops Iteratif (n·W)</th>
+                    <th>Call Memo</th>
+                    <th>State Unik Memo</th>
+                    <th>Max Profit</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="benchmark-tbody"></tbody>
+              </table>
+            </div>
+            <p class="form-hint" style="margin-top:6px;">* <code>SKIP*</code> berarti pengujian sengaja dilewati demi keamanan browser (Naif dibatasi n ≤ 22; Memo dibatasi n ≤ 2200).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== TAB 3: BEST VS NORMAL VS WORST CASE ======== -->
+    <section id="tab-skenario" class="tab-panel">
+      <div class="card">
+        <h2 class="card-title">Eksperimen Satu Klik: Best Case vs Normal vs Worst Case</h2>
+        <p class="card-desc">Salah satu indikator rubrik <strong>Sangat Mampu (&gt;85)</strong> adalah analisis skenario terbaik &amp; terburuk untuk kedua algoritma. Tombol ini menguji ketiga skenario sekaligus pada ukuran <code>n</code> dan <code>W</code> yang sama.</p>
+
+        <div class="btn-group no-print" style="align-items:flex-end;margin-bottom:14px;">
+          <div style="width:130px;">
+            <label class="form-label" for="sken-n">Ukuran n</label>
+            <input type="number" id="sken-n" value="150" min="10" max="800">
+          </div>
+          <div style="width:130px;">
+            <label class="form-label" for="sken-W">Kapasitas W</label>
+            <input type="number" id="sken-W" value="200" min="20" max="2000">
+          </div>
+          <div style="width:240px;">
+            <label class="form-label" for="sken-memo-mode">Jenis Memoization</label>
+            <select id="sken-memo-mode">
+              <option value="array">Array Penuh (Float64Array)</option>
+              <option value="sparse">Sparse Map (Tanpa Init Penuh)</option>
+            </select>
+          </div>
+          <button id="btn-run-3skenario" class="btn btn-primary">⚡ Bandingkan 3 Skenario</button>
+          <div class="seg-toggle">
+            <button class="active" data-sken-metrik="ops">Jumlah Operasi</button>
+            <button data-sken-metrik="waktu">Waktu (ms)</button>
+          </div>
+        </div>
+
+        <div id="skenario-chart-container" class="chart-box" style="min-height:260px;">
+          <div style="padding:48px;text-align:center;color:var(--text-subtle);">Klik <strong>Bandingkan 3 Skenario</strong> untuk melihat perbedaan perilaku Iteratif vs Rekursif Memo.</div>
+        </div>
+
+        <div id="skenario-note" class="callout warn" style="margin-top:14px;">
+          Klik tombol di atas untuk membandingkan Best Case (semua <code>wᵢ &gt; W</code>), Normal, dan Worst Case (<code>wᵢ</code> kecil &amp; beragam).
+        </div>
+
+        <div class="table-wrap" style="margin-top:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Skenario</th>
+                <th>Waktu Iteratif</th>
+                <th>Ops Iteratif</th>
+                <th>Waktu Memo</th>
+                <th>Call Memo</th>
+                <th>State Unik</th>
+                <th>Cache Hit</th>
+                <th>Max Profit</th>
+              </tr>
+            </thead>
+            <tbody id="skenario-tbody">
+              <tr><td colspan="8" class="center" style="color:var(--text-subtle);padding:18px;">Belum dijalankan.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== TAB 4: UJI PORTOFOLIO TUNGGAL ======== -->
+    <section id="tab-single" class="tab-panel">
+      <div class="card">
+        <h2 class="card-title">Uji Kasus Tunggal &amp; Rekonstruksi Portofolio Optimal</h2>
+        <p class="card-desc">Gunakan tab ini jika dosen meminta contoh kasus spesifik secara langsung (misal: "coba masukkan n=20 dan batas modal W=100, produk mana saja yang dipilih?").</p>
+
+        <div class="btn-group no-print" style="align-items:flex-end;margin-bottom:16px;">
+          <div style="width:120px;">
+            <label class="form-label" for="single-n">Jumlah n</label>
+            <input type="number" id="single-n" value="20" min="1" max="2000">
+          </div>
+          <div style="width:130px;">
+            <label class="form-label" for="single-W">Kapasitas W</label>
+            <input type="number" id="single-W" value="120" min="1" max="5000">
+          </div>
+          <div style="width:190px;">
+            <label class="form-label" for="single-skenario">Skenario</label>
+            <select id="single-skenario">
+              <option value="normal">Normal</option>
+              <option value="best">Best Case</option>
+              <option value="worst">Worst Case</option>
+            </select>
+          </div>
+          <div style="width:200px;">
+            <label class="form-label" for="single-memo-mode">Mode Memo</label>
+            <select id="single-memo-mode">
+              <option value="array">Array Penuh</option>
+              <option value="sparse">Sparse Map</option>
+            </select>
+          </div>
+          <button id="btn-run-single" class="btn btn-primary">🔍 Hitung &amp; Pilih Produk</button>
+        </div>
+
+        <div id="single-summary" class="grid-4" style="margin-bottom:16px;"></div>
+
+        <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nominal Asli (Amount)</th>
+                <th>Bobot Modal (wᵢ)</th>
+                <th>Proyeksi Yield</th>
+                <th>Imbal Hasil (vᵢ)</th>
+                <th>Keputusan</th>
+              </tr>
+            </thead>
+            <tbody id="single-items-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== TAB 5: PSEUDOCODE, TEORI & Q&A DOSEN ======== -->
+    <section id="tab-teori" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2 class="card-title"><span class="badge badge-iter">Iteratif</span> Bottom-Up DP (Tabulation)</h2>
+          <p class="card-desc">Mengisi seluruh tabel <code>dp[i][w]</code> dari ukuran subproblem terkecil hingga <code>(n, W)</code>.</p>
+          <pre class="code-block">function knapsackIteratif(items, n, W):
+  buat tabel dp[0..n][0..W] bernilai 0
+  for i = 1 to n:
+    for w = 1 to W:
+      lewati = dp[i-1][w]
+      if items[i].w &lt;= w:
+        ambil = items[i].v + dp[i-1][w - items[i].w]
+        dp[i][w] = max(lewati, ambil)
+      else:
+        dp[i][w] = lewati
+  return dp[n][W]</pre>
+          <div class="math-box">Basic Operation : perbandingan di dalam nested loop
+C(n, W) = Σ(i=1..n) Σ(w=1..W) 1 = n · W  ∈ Θ(n · W)
+Ruang   = O(n · W)  [dapat dioptimasi ke O(W) jika tanpa rekonstruksi]</div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title"><span class="badge badge-memo">Rekursif</span> Top-Down DP (Memoization)</h2>
+          <p class="card-desc">Menyelesaikan dari <code>(n, W)</code> mundur secara rekursif dan menyimpan hasil setiap state unik agar tidak dihitung ulang.</p>
+          <pre class="code-block">function dfsMemo(i, w, items, memo):
+  if i == 0 or w == 0: return 0
+  if memo[i][w] sudah terisi:
+    return memo[i][w]         // Cache hit!
+
+  hasil = dfsMemo(i-1, w, items, memo)
+  if items[i].w &lt;= w:
+    ambil = items[i].v + dfsMemo(i-1, w - items[i].w, items, memo)
+    hasil = max(hasil, ambil)
+
+  memo[i][w] = hasil
+  return hasil</pre>
+          <div class="math-box">State unik maks = n · W  → tiap state dihitung maks 1 kali!
+Waktu = O(n · W)  [rekursi naif tanpa memo: T(n)=2T(n-1)+c ∈ O(2ⁿ)]
+Ruang = O(n · W) memo + O(n) call stack</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Ringkasan Kompleksitas (Siap Salin ke Laporan)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Pendekatan</th>
+                <th>Best Case</th>
+                <th>Worst Case</th>
+                <th>Ruang Memori</th>
+                <th class="left">Catatan Utama</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="left"><strong>Iteratif Bottom-Up DP</strong></td>
+                <td>Θ(n·W)</td>
+                <td>Θ(n·W)</td>
+                <td>O(n·W)</td>
+                <td class="left">Stabil, cepat, bebas stack overflow, cache-friendly.</td>
+              </tr>
+              <tr>
+                <td class="left"><strong>Rekursif Memo (Array Penuh)</strong></td>
+                <td>Θ(n·W)*</td>
+                <td>O(n·W)</td>
+                <td>O(n·W) + O(n) stack</td>
+                <td class="left">*Rekursinya O(n) saat wᵢ &gt; W, namun init array <code>-1</code> tetap Θ(n·W).</td>
+              </tr>
+              <tr>
+                <td class="left"><strong>Rekursif Memo (Sparse Map)</strong></td>
+                <td>O(n)</td>
+                <td>O(n·W)</td>
+                <td>O(state unik) + O(n) stack</td>
+                <td class="left">Tanpa init penuh; lebih cepat di Best Case, namun overhead hash lebih besar di Worst Case.</td>
+              </tr>
+              <tr>
+                <td class="left"><strong>Rekursif Naif (Brute Force)</strong></td>
+                <td>O(n)</td>
+                <td>O(2ⁿ)</td>
+                <td>O(n) stack</td>
+                <td class="left">Hanya untuk bukti pembanding pada n ≤ 22.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Contekan Tanya-Jawab (Antisipasi Pertanyaan Dosen AKA)</h2>
+
+        <details class="qa-item" open>
+          <summary>1. Kenapa pasangan rekursifnya memakai Memoization, bukan Rekursif Naif saja?</summary>
+          <p>Karena di lembar topik tertulis kompleksitas teoretis <strong>O(n·W)</strong>. Rekursif Naif berkompleksitas <strong>O(2ⁿ)</strong> sehingga langsung macet sekitar n = 25–30. Dengan Top-Down Memoization, kedua algoritma sama-sama berada di kelas O(n·W) dan bisa diuji hingga ratusan/ribuan item. Rekursif Naif tetap disediakan di rentang n ≤ 22 sebagai bukti kontras kenapa DP dibutuhkan.</p>
+        </details>
+
+        <details class="qa-item">
+          <summary>2. Mengapa O(n·W) disebut pseudo-polynomial, bukan polynomial murni?</summary>
+          <p>Karena <em>W</em> masuk ke kompleksitas sebagai <strong>nilai numeriknya</strong>, bukan panjang bit representasi inputnya. Jika kapasitas <em>W</em> ditulis dalam biner sebanyak <em>k = ⌊log₂ W⌋ + 1</em> bit, maka <em>W ≈ 2ᵏ</em> sehingga <em>O(n·W) = O(n·2ᵏ)</em>. Di Tab 2 pilih mode <strong>Uji Pseudo-Polynomial</strong> untuk membuktikannya langsung di grafik!</p>
+        </details>
+
+        <details class="qa-item">
+          <summary>3. Kenapa Best Case Rekursif Memo (Array) waktunya tetap tumbuh terhadap n·W?</summary>
+          <p>Meski cabang rekursinya terpangkas hanya <em>n</em> pemanggilan (saat semua wᵢ &gt; W), proses pengisian nilai awal tabel memo (<code>memo.fill(-1)</code>) tetap menyentuh <em>(n+1)×(W+1)</em> sel. Ketika diganti ke mode <strong>Sparse Map</strong> (Tab 3), barulah terlihat Best Case murni O(n).</p>
+        </details>
+
+        <details class="qa-item">
+          <summary>4. Mengapa Iteratif umumnya lebih cepat meski keduanya sama-sama O(n·W)?</summary>
+          <p>Karena konstanta tersembunyi (<em>constant factor</em>) lebih kecil: iteratif berjalan berurutan di memori (<em>cache-friendly</em>) tanpa biaya membuat/menghapus <em>stack frame</em> pemanggilan fungsi serta tidak berisiko terkena <em>stack overflow</em> untuk n yang sangat besar.</p>
+        </details>
+
+        <details class="qa-item">
+          <summary>5. Bagaimana keterbatasan pengukuran di browser JavaScript?</summary>
+          <p>Waktu browser dapat sedikit dipengaruhi optimasi JIT dan <em>garbage collector</em>, serta batas <em>call stack</em> browser membatasi kedalaman rekursi sekitar beberapa ribu frame. Untuk memitigasi <em>noise</em> timer pada n kecil, program memakai <em>warm-up</em>, pengulangan <em>batch</em>, dan statistik <em>mean/median</em> dari beberapa kali run.</p>
+        </details>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      Tugas Besar Analisis Kompleksitas Algoritma — Semester Ganjil 2026/2027 • Topik 47 (Baris 51) • Kelas IF-49-09 (YRM) • Proyek Modular Offline (HTML/CSS/JS)
+    </div>
+  </main>
+
+  <div id="chart-tooltip" class="chart-tooltip"></div>
+
+  <!-- Urutan pemuatan skrip penting (classic script agar bebas CORS saat file:// dibuka langsung!) -->
+  <script src="js/dataset.js"></script>
+  <script src="js/knapsack.js"></script>
+  <script src="js/benchmark.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

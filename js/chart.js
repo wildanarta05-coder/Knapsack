@@ -14,14 +14,14 @@ window.AKA.Chart = (function () {
   function warnaTema() {
     const gelap = document.documentElement.getAttribute("data-theme") === "dark";
     return {
-      bg: gelap ? "#111a2e" : "#ffffff",
-      grid: gelap ? "#263859" : "#e2e8f0",
+      bg: gelap ? "#131b29" : "#ffffff",
+      grid: gelap ? "#2b3950" : "#e2e8f0",
       axis: gelap ? "#94a3b8" : "#334155",
-      text: gelap ? "#e2e8f0" : "#0f172a",
-      muted: gelap ? "#94a3b8" : "#64748b",
-      iter: gelap ? "#38bdf8" : "#0284c7",
+      text: gelap ? "#f8fafc" : "#0f172a",
+      muted: gelap ? "#94a3b8" : "#475569",
+      iter: gelap ? "#60a5fa" : "#1d4ed8",
       memo: gelap ? "#2dd4bf" : "#0f766e",
-      naive: gelap ? "#f87171" : "#dc2626"
+      naive: gelap ? "#f87171" : "#b91c1c"
     };
   }
 
@@ -47,7 +47,7 @@ window.AKA.Chart = (function () {
   function gambarLineChart(container, baris, opsi = {}) {
     container.innerHTML = "";
     if (!baris || !baris.length) {
-      container.innerHTML = `<div style="padding:48px;text-align:center;color:var(--text-subtle);">Belum ada data benchmark. Klik <strong>Jalankan Benchmark</strong> untuk menampilkan grafik.</div>`;
+      container.innerHTML = `<div class="chart-placeholder">Belum ada data benchmark. Klik <strong>Jalankan Benchmark</strong> untuk menampilkan grafik.</div>`;
       return;
     }
 
@@ -133,7 +133,7 @@ window.AKA.Chart = (function () {
 
     // Axis titles
     const xTitle = buatEl("text", { x: padL + plotW / 2, y: H - 9, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: c.text });
-    xTitle.textContent = labelX === "W" ? "Kapasitas Modal W (n tetap — Uji Pseudo-Polynomial)" : "Ukuran Input n (Jumlah Produk Investasi)";
+    xTitle.textContent = labelX === "W" ? "Kapasitas Modal W (n tetap, Uji Pseudo-Polynomial)" : "Ukuran Input n (Jumlah Produk Investasi)";
     svg.appendChild(xTitle);
 
     const yTitle = buatEl("text", {
@@ -194,18 +194,21 @@ window.AKA.Chart = (function () {
       }));
 
       dots.forEach(({ px, py, b, raw }) => {
+        const nilaiTxt =
+          metrik === "ops"
+            ? `${Number(raw).toLocaleString("id-ID")} operasi`
+            : window.AKA.Benchmark.formatMs(raw, true, false);
         const circle = buatEl("circle", {
           cx: px, cy: py, r: 4.8, fill: s.warna, stroke: c.bg, "stroke-width": 1.8,
+          tabindex: "0",
+          role: "button",
+          "aria-label": `${s.nama}, n=${b.n}, W=${b.W}, nilai ${nilaiTxt}, max profit ${b.maxProfit.toFixed(2)}`,
           style: "cursor:pointer;"
         });
 
-        circle.addEventListener("mouseenter", (ev) => {
+        const tampilTooltip = (xPos, yPos) => {
           circle.setAttribute("r", 7);
           if (!tooltip) return;
-          const nilaiTxt =
-            metrik === "ops"
-              ? `${Number(raw).toLocaleString("id-ID")} operasi`
-              : window.AKA.Benchmark.formatMs(raw, true, false);
           tooltip.innerHTML =
             `<strong style="color:${s.warna}">${s.nama}</strong><br>` +
             `n = <b>${b.n}</b>, W = <b>${b.W}</b><br>` +
@@ -213,19 +216,30 @@ window.AKA.Chart = (function () {
             `Max Profit: <b>${b.maxProfit.toFixed(2)}</b>` +
             (s.key === "memo" ? `<br>State unik: ${b.memo.stateDihitung.toLocaleString("id-ID")} | Cache hit: ${b.memo.cacheHit.toLocaleString("id-ID")}` : "");
           tooltip.style.display = "block";
-          tooltip.style.left = Math.min(window.innerWidth - 260, ev.clientX + 14) + "px";
-          tooltip.style.top = Math.max(10, ev.clientY - 12) + "px";
-        });
+          tooltip.style.left = Math.min(window.innerWidth - 260, Math.max(10, xPos)) + "px";
+          tooltip.style.top = Math.max(10, yPos) + "px";
+        };
 
-        circle.addEventListener("mousemove", (ev) => {
-          if (!tooltip) return;
-          tooltip.style.left = Math.min(window.innerWidth - 260, ev.clientX + 14) + "px";
-          tooltip.style.top = Math.max(10, ev.clientY - 12) + "px";
-        });
-
-        circle.addEventListener("mouseleave", () => {
+        const sembunyiTooltip = () => {
           circle.setAttribute("r", 4.8);
           if (tooltip) tooltip.style.display = "none";
+        };
+
+        circle.addEventListener("mouseenter", (ev) => tampilTooltip(ev.clientX + 14, ev.clientY - 12));
+        circle.addEventListener("mousemove", (ev) => {
+          if (!tooltip) return;
+          tooltip.style.left = Math.min(window.innerWidth - 260, Math.max(10, ev.clientX + 14)) + "px";
+          tooltip.style.top = Math.max(10, ev.clientY - 12) + "px";
+        });
+        circle.addEventListener("mouseleave", sembunyiTooltip);
+        circle.addEventListener("focus", () => {
+          const rect = circle.getBoundingClientRect();
+          tampilTooltip(rect.left + 14, rect.top - 12);
+        });
+        circle.addEventListener("blur", sembunyiTooltip);
+        circle.addEventListener("click", () => {
+          const rect = circle.getBoundingClientRect();
+          tampilTooltip(rect.left + 14, rect.top - 12);
         });
 
         svg.appendChild(circle);

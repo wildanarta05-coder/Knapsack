@@ -48,23 +48,35 @@
     $("status-text").textContent = `${state.sumberNama} • Skala Amount ÷ ${state.faktorSkala} • ${state.sumberRaw.length.toLocaleString("id-ID")} produk valid`;
   }
 
-  function pindahTab(tabId) {
+  function perbaruiStatusTombolEkspor() {
+    const kosong = !state.hasilBatch.length;
+    $("btn-export-csv").disabled = kosong;
+    $("btn-export-png").disabled = kosong;
+    $("btn-export-svg").disabled = kosong;
+  }
+
+  function tampilkanErrorBatch(pesan) {
+    const el = $("batch-error");
+    if (!el) return;
+    if (pesan) {
+      el.textContent = pesan;
+      el.style.display = "block";
+    } else {
+      el.textContent = "";
+      el.style.display = "none";
+    }
+  }
+
+  function pindahTab(tabId, fokusTab = false) {
     document.querySelectorAll(".tab-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.tab === tabId);
+      const aktif = b.dataset.tab === tabId;
+      b.classList.toggle("active", aktif);
+      b.setAttribute("aria-selected", aktif ? "true" : "false");
+      if (aktif && fokusTab) b.focus();
     });
     document.querySelectorAll(".tab-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `tab-${tabId}`);
     });
-    // Perbarui panduan langkah di Presenter Bar
-    const teksPanduan = {
-      overview: "Langkah 1/5 — Jelaskan studi kasus perbankan, aturan pemetaan Amount → w_i & Yield → v_i, lalu tampilkan demo tabel DP mini.",
-      benchmark: "Langkah 2/5 — Jalankan preset Demo Cepat / Standar / Uji Pseudo-Polynomial, lalu sorot grafik skala Log10 dan tabel hasil.",
-      skenario: "Langkah 3/5 — Klik Bandingkan 3 Skenario untuk membuktikan Best Case (pruning) vs Normal vs Worst Case (dan bedanya Array vs Sparse Map).",
-      single: "Langkah 4/5 — Masukkan n & W pilihan dosen untuk menunjukkan daftar produk investasi terpilih serta validasi profit identik.",
-      teori: "Langkah 5/5 — Buka pembuktian notasi Sigma, relasi rekurensi, sifat pseudo-polynomial, dan Q&A jebakan dosen AKA."
-    };
-    const pEl = $("presenter-step-text");
-    if (pEl && teksPanduan[tabId]) pEl.textContent = teksPanduan[tabId];
   }
 
   function renderUlangGrafikUtama() {
@@ -74,6 +86,7 @@
       statistik: state.chartStatistik,
       labelX: state.modeBatch === "pseudo" ? "W" : "n"
     });
+    perbaruiStatusTombolEkspor();
   }
 
   function renderTabelBenchmark() {
@@ -81,7 +94,7 @@
     tbody.innerHTML = "";
 
     if (!state.hasilBatch.length) {
-      tbody.innerHTML = `<tr><td colspan="10" class="center" style="color:var(--text-subtle);padding:20px;">Belum ada hasil benchmark.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="center table-empty-cell">Belum ada hasil benchmark. Klik Jalankan Benchmark untuk memulai.</td></tr>`;
       return;
     }
 
@@ -94,7 +107,7 @@
         b.statusValidasi === "OK"
           ? `<span class="badge badge-ok">IDENTIK</span>`
           : b.statusValidasi === "BEDA"
-          ? `<span class="badge badge-naive">BEDA!</span>`
+          ? `<span class="badge badge-naive">BEDA</span>`
           : `<span class="badge badge-warn">LIMIT</span>`;
 
       const tr = document.createElement("tr");
@@ -104,9 +117,9 @@
         <td>${BM.formatMs(tIter, b.iteratif.dieksekusi, b.iteratif.dilewati)}</td>
         <td>${BM.formatMs(tMemo, b.memo.dieksekusi, b.memo.dilewati)}</td>
         <td>${BM.formatMs(tNaif, b.naif.dieksekusi, b.naif.dilewati)}</td>
-        <td>${b.iteratif.dieksekusi ? BM.formatAngka(b.iteratif.operasi) : "—"}</td>
-        <td>${b.memo.dieksekusi ? BM.formatAngka(b.memo.operasi) : "—"}</td>
-        <td>${b.memo.dieksekusi ? BM.formatAngka(b.memo.stateDihitung) : "—"}</td>
+        <td>${b.iteratif.dieksekusi ? BM.formatAngka(b.iteratif.operasi) : "-"}</td>
+        <td>${b.memo.dieksekusi ? BM.formatAngka(b.memo.operasi) : "-"}</td>
+        <td>${b.memo.dieksekusi ? BM.formatAngka(b.memo.stateDihitung) : "-"}</td>
         <td><strong>${b.maxProfit.toFixed(2)}</strong></td>
         <td class="center">${badgeStatus}</td>
       `;
@@ -144,12 +157,12 @@
       );
       $("kpi-naive-sub").textContent = `${BM.formatAngka(titikNaif.naif.operasi)} panggilan (n=${titikNaif.n})`;
     } else {
-      $("kpi-naive-val").textContent = "—";
+      $("kpi-naive-val").textContent = "-";
       $("kpi-naive-sub").textContent = `Tidak aktif / n > ${K.BATAS_N_NAIF}`;
     }
 
     const semuaIdentik = state.hasilBatch.every((b) => b.statusValidasi !== "BEDA");
-    $("kpi-valid-val").textContent = semuaIdentik ? "100% IDENTIK" : "PERIKSA!";
+    $("kpi-valid-val").textContent = semuaIdentik ? "100% IDENTIK" : "PERIKSA";
     $("kpi-valid-sub").textContent = `${state.hasilBatch.length} titik uji • MaxProfit akhir ${terakhir.maxProfit.toFixed(2)}`;
   }
 
@@ -157,7 +170,7 @@
     const daftar = BM.buatInsightOtomatis(state.hasilBatch, state.modeBatch);
     const box = $("insight-box");
     if (!daftar.length) {
-      box.innerHTML = "Jalankan pengujian untuk melihat analisis otomatis perbandingan kedua algoritma.";
+      box.innerHTML = "Jalankan pengujian untuk melihat analisis perbandingan kedua algoritma.";
       return;
     }
     box.innerHTML = daftar.map((t) => `<p style="margin:0 0 6px;">• ${t}</p>`).join("");
@@ -165,20 +178,20 @@
 
   // Jalankan Batch Benchmark secara asinkron per titik agar UI & progress bar responsif
   async function jalankanBenchmarkBatch() {
-    const btn = $("btn-run-batch");
-    btn.disabled = true;
-    const progWrap = $("batch-progress-wrap");
-    const progFill = $("batch-progress-fill");
-    progWrap.style.display = "block";
-    progFill.style.width = "0%";
+    tampilkanErrorBatch("");
+    const pilihIter = $("chk-iter").checked;
+    const pilihMemo = $("chk-memo").checked;
+    const pilihNaif = $("chk-naive").checked;
+
+    if (!pilihIter && !pilihMemo && !pilihNaif) {
+      tampilkanErrorBatch("Pilih minimal satu algoritma (Iteratif, Rekursif Memo, atau Naif) sebelum menjalankan benchmark.");
+      return;
+    }
 
     const mode = $("cfg-mode").value; // "n" | "pseudo"
     const skenario = $("cfg-skenario").value;
     const modeMemo = $("cfg-memo-mode").value;
     const jumlahRun = Math.max(1, Math.min(20, parseInt($("cfg-runs").value, 10) || 5));
-    const pilihIter = $("chk-iter").checked;
-    const pilihMemo = $("chk-memo").checked;
-    const pilihNaif = $("chk-naive").checked;
 
     let daftarTitik = [];
     if (mode === "pseudo") {
@@ -198,53 +211,84 @@
           .split(",")
           .map((s) => parseInt(s.trim(), 10))
           .filter((v) => Number.isFinite(v) && v >= 1 && v <= 2200);
-        if (!ns.length) ns = [5, 10, 20, 50, 100];
+        if (!ns.length) {
+          tampilkanErrorBatch("Daftar n manual tidak valid. Masukkan bilangan bulat 1 sampai 2200 yang dipisahkan koma.");
+          return;
+        }
       }
       daftarTitik = ns.map((n) => ({ n, W: WTetap }));
     }
+
+    const btn = $("btn-run-batch");
+    btn.disabled = true;
+    const progWrap = $("batch-progress-wrap");
+    const progFill = $("batch-progress-fill");
+    const loadTxt = $("batch-loading-text");
+    progWrap.style.display = "block";
+    progWrap.setAttribute("aria-valuenow", "0");
+    progFill.style.width = "0%";
+    loadTxt.style.display = "block";
+    loadTxt.textContent = `Memulai benchmark (${daftarTitik.length} titik uji)...`;
 
     state.modeBatch = mode;
     state.skenarioBatch = skenario;
     state.modeMemoBatch = modeMemo;
     state.jumlahRunBatch = jumlahRun;
     state.hasilBatch = [];
+    perbaruiStatusTombolEkspor();
 
-    for (let idx = 0; idx < daftarTitik.length; idx++) {
-      const { n, W } = daftarTitik[idx];
-      await new Promise((r) => setTimeout(r, 15)); // Beri napas browser merender progress
+    try {
+      for (let idx = 0; idx < daftarTitik.length; idx++) {
+        const { n, W } = daftarTitik[idx];
+        loadTxt.textContent = `Menjalankan titik ${idx + 1}/${daftarTitik.length} (n=${n}, W=${W})...`;
+        await new Promise((r) => setTimeout(r, 15));
 
-      const sampel = DS.siapkanSampel(state.sumberRaw, n, W, skenario, state.faktorSkala);
-      const baris = BM.ujiSatuTitik(sampel, n, W, {
-        pilihIteratif: pilihIter,
-        pilihMemo,
-        pilihNaif,
-        modeMemo,
-        jumlahRun,
-        rekonstruksi: false
-      });
-      state.hasilBatch.push(baris);
-      progFill.style.width = `${Math.round(((idx + 1) / daftarTitik.length) * 100)}%`;
+        const sampel = DS.siapkanSampel(state.sumberRaw, n, W, skenario, state.faktorSkala);
+        const baris = BM.ujiSatuTitik(sampel, n, W, {
+          pilihIteratif: pilihIter,
+          pilihMemo,
+          pilihNaif,
+          modeMemo,
+          jumlahRun,
+          rekonstruksi: false
+        });
+        state.hasilBatch.push(baris);
+        const pct = Math.round(((idx + 1) / daftarTitik.length) * 100);
+        progFill.style.width = `${pct}%`;
+        progWrap.setAttribute("aria-valuenow", String(pct));
+      }
+
+      renderKPIBatch();
+      renderTabelBenchmark();
+      renderUlangGrafikUtama();
+      renderInsight();
+    } catch (err) {
+      tampilkanErrorBatch(`Gagal menjalankan benchmark: ${err.message}`);
+    } finally {
+      setTimeout(() => {
+        progWrap.style.display = "none";
+        loadTxt.style.display = "none";
+        loadTxt.textContent = "";
+        btn.disabled = false;
+        perbaruiStatusTombolEkspor();
+      }, 250);
     }
-
-    renderKPIBatch();
-    renderTabelBenchmark();
-    renderUlangGrafikUtama();
-    renderInsight();
-
-    setTimeout(() => {
-      progWrap.style.display = "none";
-      btn.disabled = false;
-    }, 250);
   }
 
   // Bandingkan Best Case vs Normal vs Worst Case sekaligus
   async function jalankanBanding3Skenario() {
     const btn = $("btn-run-3skenario");
+    const chartContainer = $("skenario-chart-container");
+    const tbody = $("skenario-tbody");
+    const noteEl = $("skenario-note");
     btn.disabled = true;
 
     const n = Math.max(10, Math.min(800, parseInt($("sken-n").value, 10) || 120));
     const W = Math.max(20, Math.min(2000, parseInt($("sken-W").value, 10) || 200));
     const modeMemo = $("sken-memo-mode").value;
+
+    chartContainer.innerHTML = `<div class="chart-placeholder">Menjalankan pengujian 3 skenario untuk n=${n}, W=${W}...</div>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="center table-empty-cell">Memproses skenario Best Case, Normal, dan Worst Case...</td></tr>`;
 
     const daftar = [
       { id: "best", nama: "Best Case", sub: "Semua w_i > W (pruning)" },
@@ -253,22 +297,28 @@
     ];
 
     state.hasil3Skenario = [];
-    for (const sk of daftar) {
-      await new Promise((r) => setTimeout(r, 15));
-      const sampel = DS.siapkanSampel(state.sumberRaw, n, W, sk.id, state.faktorSkala);
-      const hasil = BM.ujiSatuTitik(sampel, n, W, {
-        pilihIteratif: true,
-        pilihMemo: true,
-        pilihNaif: n <= 20,
-        modeMemo,
-        jumlahRun: 5,
-        rekonstruksi: false
-      });
-      state.hasil3Skenario.push({ ...sk, hasil });
+    try {
+      for (const sk of daftar) {
+        await new Promise((r) => setTimeout(r, 15));
+        const sampel = DS.siapkanSampel(state.sumberRaw, n, W, sk.id, state.faktorSkala);
+        const hasil = BM.ujiSatuTitik(sampel, n, W, {
+          pilihIteratif: true,
+          pilihMemo: true,
+          pilihNaif: n <= 20,
+          modeMemo,
+          jumlahRun: 5,
+          rekonstruksi: false
+        });
+        state.hasil3Skenario.push({ ...sk, hasil });
+      }
+      renderHasil3Skenario(modeMemo, n, W);
+    } catch (err) {
+      chartContainer.innerHTML = `<div class="chart-placeholder">Gagal memproses eksperimen: ${err.message}</div>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="center table-empty-cell">Terjadi kesalahan saat menjalankan eksperimen 3 skenario.</td></tr>`;
+      noteEl.textContent = `Gagal menjalankan eksperimen: ${err.message}`;
+    } finally {
+      btn.disabled = false;
     }
-
-    renderHasil3Skenario(modeMemo, n, W);
-    btn.disabled = false;
   }
 
   function renderHasil3Skenario(modeMemo, n, W) {
@@ -280,7 +330,7 @@
       const mm = d.hasil.memo;
       const tr = document.createElement("tr");
       tr.innerHTML = `
-        <td class="left"><strong>${d.nama}</strong><br><span style="font-size:0.75rem;color:var(--text-subtle)">${d.sub}</span></td>
+        <td class="left"><strong>${d.nama}</strong><br><span style="font-size:0.78rem;color:var(--text-subtle)">${d.sub}</span></td>
         <td>${BM.formatMs(it.waktuMeanMs, it.dieksekusi, it.dilewati)}</td>
         <td>${BM.formatAngka(it.operasi)}</td>
         <td>${BM.formatMs(mm.waktuMeanMs, mm.dieksekusi, mm.dilewati)}</td>
@@ -294,14 +344,22 @@
 
     const noteEl = $("skenario-note");
     if (modeMemo === "array") {
-      noteEl.innerHTML = `<strong>Perhatikan fakta penting untuk n=${n}, W=${W} (Mode Array Penuh):</strong> Pada <em>Best Case</em>, pemanggilan rekursif Memo turun drastis menjadi hanya <strong>${BM.formatAngka(state.hasil3Skenario[0].hasil.memo.operasi)}</strong> kali (vs Iteratif tetap <strong>${BM.formatAngka(state.hasil3Skenario[0].hasil.iteratif.operasi)}</strong>). Namun waktu <em>running time</em> Best Case tidak menjadi nol karena inisialisasi <code>memo.fill(-1)</code> tetap memakan waktu Θ(n·W). Coba ubah ke <strong>Sparse Map</strong> lalu jalankan ulang untuk melihat perbedaannya!`;
+      noteEl.innerHTML = `<strong>Hasil untuk n=${n}, W=${W} (Mode Array Penuh):</strong> Pada <em>Best Case</em>, pemanggilan rekursif Memo turun menjadi <strong>${BM.formatAngka(state.hasil3Skenario[0].hasil.memo.operasi)}</strong> kali (vs Iteratif tetap <strong>${BM.formatAngka(state.hasil3Skenario[0].hasil.iteratif.operasi)}</strong>). Namun waktu <em>running time</em> Best Case tidak turun drastis karena inisialisasi <code>memo.fill(-1)</code> tetap memakan waktu Θ(n·W). Ganti ke <strong>Sparse Map</strong> lalu jalankan ulang untuk melihat perbedaannya.`;
     } else {
-      noteEl.innerHTML = `<strong>Mode Sparse Map (n=${n}, W=${W}):</strong> Tanpa inisialisasi array penuh, <em>Best Case</em> Top-Down DP benar-benar selesai dalam <strong>O(n)</strong> (${BM.formatAngka(state.hasil3Skenario[0].hasil.memo.operasi)} panggilan, <strong>${BM.formatMs(state.hasil3Skenario[0].hasil.memo.waktuMeanMs, true, false)}</strong>), jauh lebih cepat dibanding Iteratif yang selalu Θ(n·W)!`;
+      noteEl.innerHTML = `<strong>Mode Sparse Map (n=${n}, W=${W}):</strong> Tanpa inisialisasi array penuh, <em>Best Case</em> Top-Down DP selesai dalam <strong>O(n)</strong> (${BM.formatAngka(state.hasil3Skenario[0].hasil.memo.operasi)} panggilan, <strong>${BM.formatMs(state.hasil3Skenario[0].hasil.memo.waktuMeanMs, true, false)}</strong>), jauh lebih cepat dibanding Iteratif yang selalu Θ(n·W).`;
     }
   }
 
   // Uji Single Portofolio (Tampilkan detail produk terpilih)
   function jalankanSingleTest() {
+    const tbody = $("single-items-tbody");
+    const summary = $("single-summary");
+    if (!state.sumberRaw.length) {
+      summary.innerHTML = "";
+      tbody.innerHTML = `<tr><td colspan="6" class="center table-empty-cell">Dataset belum tersedia. Unggah file CSV yang valid untuk menguji portofolio.</td></tr>`;
+      return;
+    }
+
     const n = Math.max(1, Math.min(2000, parseInt($("single-n").value, 10) || 25));
     const W = Math.max(1, Math.min(5000, parseInt($("single-W").value, 10) || 120));
     const skenario = $("single-skenario").value;
@@ -317,7 +375,6 @@
       rekonstruksi: true
     });
 
-    const summary = $("single-summary");
     const dipilih = res.iteratif.dieksekusi ? res.iteratif.selectedIndices : res.memo.selectedIndices;
     const totalW = res.iteratif.dieksekusi ? res.iteratif.totalBobotTerpilih : res.memo.totalBobotTerpilih;
     const persenPakai = W > 0 ? Math.min(100, (totalW / W) * 100).toFixed(1) : "0.0";
@@ -345,26 +402,25 @@
       </div>
     `;
 
-    const tbody = $("single-items-tbody");
     tbody.innerHTML = "";
     const setDipilih = new Set(dipilih);
     sampel.slice(0, 60).forEach((p, idx) => {
       const aktif = setDipilih.has(idx);
       const tr = document.createElement("tr");
-      if (aktif) tr.style.background = "var(--ok-soft)";
+      if (aktif) tr.classList.add("row-selected");
       tr.innerHTML = `
         <td class="center">${p.id}</td>
         <td>${p.nominalAsli.toFixed(2)}</td>
         <td class="center"><strong>${p.bobot}</strong></td>
         <td>${p.persenYield.toFixed(2)}%</td>
         <td><strong>${p.keuntungan.toFixed(2)}</strong></td>
-        <td class="center">${aktif ? `<span class="badge badge-ok">DIPILIH</span>` : `<span class="badge" style="background:var(--surface-soft);color:var(--text-subtle);">Lewati</span>`}</td>
+        <td class="center">${aktif ? `<span class="badge badge-ok">DIPILIH</span>` : `<span class="status-plain">Lewati</span>`}</td>
       `;
       tbody.appendChild(tr);
     });
     if (sampel.length > 60) {
       const trInfo = document.createElement("tr");
-      trInfo.innerHTML = `<td colspan="6" class="center" style="color:var(--text-subtle);">Menampilkan 60 produk pertama dari ${sampel.length} kandidat (total ${dipilih.length} produk terpilih optimal).</td>`;
+      trInfo.innerHTML = `<td colspan="6" class="center table-empty-cell">Menampilkan 60 produk pertama dari ${sampel.length} kandidat (total ${dipilih.length} produk terpilih optimal).</td>`;
       tbody.appendChild(trInfo);
     }
   }
@@ -419,12 +475,12 @@
     container.innerHTML = html;
 
     if (state.miniIndex < 0) {
-      status.innerHTML = `Tabel dasar <code>K(0, w) = 0</code> dan <code>K(i, 0) = 0</code> siap diisi. Klik <strong>Langkah Berikutnya</strong> atau <strong>Putar Otomatis</strong> saat presentasi!`;
+      status.innerHTML = `Tabel dasar <code>K(0, w) = 0</code> dan <code>K(i, 0) = 0</code> siap diisi. Klik <strong>Langkah &rarr;</strong> atau <strong>Putar Otomatis</strong> untuk menjalankan simulasi.`;
     } else if (selesai) {
       const nama = rec.produkTerpilih.map((idx) => state.miniData[idx].nama).join(", ");
-      status.innerHTML = `<strong>Selesai!</strong> Sel hijau menunjukkan jalur <em>backtracking</em> optimal: <strong>${nama}</strong> dengan total keuntungan <strong>${rec.maxProfit}</strong> (kapasitas W=${rec.W}).`;
+      status.innerHTML = `<strong>Selesai.</strong> Sel hijau menunjukkan jalur <em>backtracking</em> optimal: <strong>${nama}</strong> dengan total keuntungan <strong>${rec.maxProfit}</strong> (kapasitas W=${rec.W}).`;
     } else {
-      status.innerHTML = `Langkah <strong>${state.miniIndex + 1}/${rec.langkah.length}</strong> — Mengisi <code>K(${aktif.i}, ${aktif.w}) = ${aktif.nilai}</code> (${aktif.keputusan.toUpperCase()}): ${aktif.alasan}`;
+      status.innerHTML = `Langkah <strong>${state.miniIndex + 1}/${rec.langkah.length}</strong>: Mengisi <code>K(${aktif.i}, ${aktif.w}) = ${aktif.nilai}</code> (${aktif.keputusan.toUpperCase()}): ${aktif.alasan}`;
     }
   }
 
@@ -432,7 +488,9 @@
     if (state.miniTimer) {
       clearInterval(state.miniTimer);
       state.miniTimer = null;
-      $("btn-mini-play").textContent = "▶ Putar Otomatis";
+      const playBtn = $("btn-mini-play");
+      playBtn.textContent = "Putar Otomatis";
+      playBtn.setAttribute("aria-pressed", "false");
     }
   }
 
@@ -446,6 +504,7 @@
     const maksBaris = Math.max(200, Math.min(25000, parseInt($("cfg-maks-csv").value, 10) || 6000));
 
     progWrap.style.display = "block";
+    progWrap.setAttribute("aria-valuenow", "0");
     progFill.style.width = "0%";
     msg.textContent = `Membaca ${file.name} secara bertahap...`;
 
@@ -455,6 +514,7 @@
         maksBaris,
         onProgress: (pct, jumlah) => {
           progFill.style.width = `${pct}%`;
+          progWrap.setAttribute("aria-valuenow", String(pct));
           msg.textContent = `Memproses ${file.name}: ${pct}% (${jumlah.toLocaleString("id-ID")} transaksi valid)...`;
         }
       });
@@ -465,38 +525,56 @@
       state.sumberNama = `Dataset Asli: ${res.statistik.namaFile}`;
       perbaruiStatusHeader();
 
-      msg.innerHTML = `✅ Berhasil memuat <strong>${res.statistik.totalValid.toLocaleString("id-ID")}</strong> transaksi valid (dilewati: ${res.statistik.dilewatiFraud.toLocaleString("id-ID")} fraud <code>Class=1</code>, ${res.statistik.dilewatiNol.toLocaleString("id-ID")} nominal 0).`;
+      msg.innerHTML = `Berhasil memuat <strong>${res.statistik.totalValid.toLocaleString("id-ID")}</strong> transaksi valid (dilewati: ${res.statistik.dilewatiFraud.toLocaleString("id-ID")} fraud <code>Class=1</code>, ${res.statistik.dilewatiNol.toLocaleString("id-ID")} nominal 0).`;
       progWrap.style.display = "none";
     } catch (err) {
-      msg.innerHTML = `❌ Gagal membaca CSV: ${err.message}`;
+      msg.innerHTML = `Gagal membaca CSV: ${err.message}`;
       progWrap.style.display = "none";
     }
   }
 
+  function perbaruiToggleGroup(selector, activeBtn) {
+    document.querySelectorAll(selector).forEach((b) => {
+      const aktif = b === activeBtn;
+      b.classList.toggle("active", aktif);
+      b.setAttribute("aria-pressed", aktif ? "true" : "false");
+    });
+  }
+
   // Event Binding
   function initEvents() {
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
+    const tabBtns = Array.from(document.querySelectorAll(".tab-btn"));
+    tabBtns.forEach((btn, index) => {
       btn.addEventListener("click", () => pindahTab(btn.dataset.tab));
-    });
-
-    document.querySelectorAll(".step-card[data-jump]").forEach((card) => {
-      card.addEventListener("click", () => pindahTab(card.dataset.jump));
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          const next = tabBtns[(index + 1) % tabBtns.length];
+          pindahTab(next.dataset.tab, true);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          const prev = tabBtns[(index - 1 + tabBtns.length) % tabBtns.length];
+          pindahTab(prev.dataset.tab, true);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          pindahTab(tabBtns[0].dataset.tab, true);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          pindahTab(tabBtns[tabBtns.length - 1].dataset.tab, true);
+        }
+      });
     });
 
     $("btn-theme").addEventListener("click", () => {
       const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-      document.documentElement.setAttribute("data-theme", isDark ? "light" : "dark");
-      $("btn-theme").textContent = isDark ? "🌙 Mode Gelap" : "☀️ Mode Terang";
+      const nextDark = !isDark;
+      document.documentElement.setAttribute("data-theme", nextDark ? "dark" : "light");
+      $("btn-theme").textContent = nextDark ? "Mode Terang" : "Mode Gelap";
+      $("btn-theme").setAttribute("aria-pressed", nextDark ? "true" : "false");
       renderUlangGrafikUtama();
       if (state.hasil3Skenario.length) {
         CH.gambarBarSkenario($("skenario-chart-container"), state.hasil3Skenario, state.skenMetrik);
       }
-    });
-
-    $("btn-presenter").addEventListener("click", () => {
-      const aktif = document.body.classList.toggle("presenter-mode");
-      $("btn-presenter").classList.toggle("active", aktif);
-      $("btn-presenter").textContent = aktif ? "🎤 Mode Presentasi: ON" : "🎤 Mode Presentasi";
     });
 
     // Mode input toggle
@@ -504,10 +582,12 @@
       const isPseudo = e.target.value === "pseudo";
       $("group-mode-n").style.display = isPseudo ? "none" : "block";
       $("group-mode-pseudo").style.display = isPseudo ? "block" : "none";
+      tampilkanErrorBatch("");
     });
 
     $("cfg-preset").addEventListener("change", (e) => {
       $("group-n-custom").style.display = e.target.value === "custom" ? "block" : "none";
+      tampilkanErrorBatch("");
     });
 
     $("cfg-skala").addEventListener("change", () => {
@@ -541,8 +621,7 @@
     // Chart toggles
     document.querySelectorAll("[data-chart-metrik]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-chart-metrik]").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+        perbaruiToggleGroup("[data-chart-metrik]", btn);
         state.chartMetrik = btn.dataset.chartMetrik;
         renderUlangGrafikUtama();
       });
@@ -550,8 +629,7 @@
 
     document.querySelectorAll("[data-chart-skala]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-chart-skala]").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+        perbaruiToggleGroup("[data-chart-skala]", btn);
         state.chartSkala = btn.dataset.chartSkala;
         renderUlangGrafikUtama();
       });
@@ -559,8 +637,7 @@
 
     document.querySelectorAll("[data-chart-stat]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-chart-stat]").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+        perbaruiToggleGroup("[data-chart-stat]", btn);
         state.chartStatistik = btn.dataset.chartStat;
         renderKPIBatch();
         renderTabelBenchmark();
@@ -570,8 +647,7 @@
 
     document.querySelectorAll("[data-sken-metrik]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-sken-metrik]").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+        perbaruiToggleGroup("[data-sken-metrik]", btn);
         state.skenMetrik = btn.dataset.skenMetrik;
         if (state.hasil3Skenario.length) {
           CH.gambarBarSkenario($("skenario-chart-container"), state.hasil3Skenario, state.skenMetrik);
@@ -590,8 +666,14 @@
         jumlahRun: state.jumlahRunBatch
       });
     });
-    $("btn-export-png").addEventListener("click", () => CH.unduhPNG($("main-chart-container"), `grafik_01knapsack_${state.modeBatch}.png`));
-    $("btn-export-svg").addEventListener("click", () => CH.unduhSVG($("main-chart-container"), `grafik_01knapsack_${state.modeBatch}.svg`));
+    $("btn-export-png").addEventListener("click", () => {
+      if (!state.hasilBatch.length) return;
+      CH.unduhPNG($("main-chart-container"), `grafik_01knapsack_${state.modeBatch}.png`);
+    });
+    $("btn-export-svg").addEventListener("click", () => {
+      if (!state.hasilBatch.length) return;
+      CH.unduhSVG($("main-chart-container"), `grafik_01knapsack_${state.modeBatch}.svg`);
+    });
 
     // Mini DP Visualizer controls
     $("btn-mini-step").addEventListener("click", () => {
@@ -624,7 +706,9 @@
         return;
       }
       if (state.miniIndex >= state.miniRekaman.langkah.length - 1) state.miniIndex = -1;
-      $("btn-mini-play").textContent = "⏸ Jeda";
+      const playBtn = $("btn-mini-play");
+      playBtn.textContent = "Jeda";
+      playBtn.setAttribute("aria-pressed", "true");
       state.miniTimer = setInterval(() => {
         if (state.miniIndex < state.miniRekaman.langkah.length - 1) {
           state.miniIndex++;
@@ -635,22 +719,21 @@
       }, 280);
     });
 
-    // Keyboard shortcuts ramah presentasi!
+    // Keyboard shortcuts (tab 1-4 & tema gelap D)
     document.addEventListener("keydown", (e) => {
       if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
       if (e.key === "1") pindahTab("overview");
       else if (e.key === "2") pindahTab("benchmark");
       else if (e.key === "3") pindahTab("skenario");
       else if (e.key === "4") pindahTab("single");
-      else if (e.key === "5") pindahTab("teori");
-      else if (e.key.toLowerCase() === "p") $("btn-presenter").click();
       else if (e.key.toLowerCase() === "d") $("btn-theme").click();
     });
   }
 
-  // Bootstrap awal: jalankan demo default langsung agar layar langsung hidup saat dibuka!
+  // Bootstrap awal: jalankan demo default agar hasil awal langsung tersedia saat dibuka
   document.addEventListener("DOMContentLoaded", () => {
     perbaruiStatusHeader();
+    perbaruiStatusTombolEkspor();
     initEvents();
     initVisualizer();
     jalankanSingleTest();

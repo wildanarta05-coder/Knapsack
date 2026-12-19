@@ -117,8 +117,11 @@
 
   function perbaruiStatusHeader() {
     const dot = $("status-dot");
-    dot.classList.toggle("real", state.isRealCSV);
-    $("status-text").textContent = `${state.sumberNama} • Skala Amount ÷ ${state.faktorSkala} • ${state.sumberRaw.length.toLocaleString("id-ID")} produk valid`;
+    const txt = $("status-text");
+    if (dot) dot.classList.toggle("real", state.isRealCSV);
+    if (txt) {
+      txt.textContent = `${state.sumberNama} • Skala Amount ÷ ${state.faktorSkala} • ${state.sumberRaw.length.toLocaleString("id-ID")} produk valid`;
+    }
   }
 
   function perbaruiStatusTombolEkspor() {
@@ -588,17 +591,19 @@
       });
     }
 
-    if (state.miniIndex < 0) {
-      status.innerHTML = `Tabel dasar <code>K(0, w) = 0</code> dan <code>K(i, 0) = 0</code> siap diisi (total <strong>${rec.langkah.length}</strong> langkah). Klik <strong>Langkah &rarr;</strong> atau <strong>Putar Otomatis</strong> untuk menjalankan simulasi.`;
-    } else if (selesai) {
-      if (rec.produkTerpilih.length) {
-        const nama = rec.produkTerpilih.map((idx) => escapeHTML(state.miniData[idx].nama)).join(", ");
-        status.innerHTML = `<strong>Selesai.</strong> Sel hijau menunjukkan jalur <em>backtracking</em> optimal: <strong>${nama}</strong> dengan total keuntungan <strong>${formatAngkaDP(rec.maxProfit)}</strong> (kapasitas W=${rec.W}).`;
+    if (status) {
+      if (state.miniIndex < 0) {
+        status.innerHTML = `Tabel dasar <code>K(0, w) = 0</code> dan <code>K(i, 0) = 0</code> siap diisi (total <strong>${rec.langkah.length}</strong> langkah). Klik <strong>Langkah &rarr;</strong> atau <strong>Putar Otomatis</strong> untuk menjalankan simulasi.`;
+      } else if (selesai) {
+        if (rec.produkTerpilih.length) {
+          const nama = rec.produkTerpilih.map((idx) => escapeHTML(state.miniData[idx].nama)).join(", ");
+          status.innerHTML = `<strong>Selesai.</strong> Sel hijau menunjukkan jalur <em>backtracking</em> optimal: <strong>${nama}</strong> dengan total keuntungan <strong>${formatAngkaDP(rec.maxProfit)}</strong> (kapasitas W=${rec.W}).`;
+        } else {
+          status.innerHTML = `<strong>Selesai.</strong> Tidak ada sampel yang muat dalam kapasitas <strong>W=${rec.W}</strong> (total keuntungan <strong>0</strong>). Naikkan <em>Faktor Skala Pembagi Amount</em> agar bobot wᵢ menjadi lebih kecil.`;
+        }
       } else {
-        status.innerHTML = `<strong>Selesai.</strong> Tidak ada sampel yang muat dalam kapasitas <strong>W=${rec.W}</strong> (total keuntungan <strong>0</strong>). Naikkan <em>Faktor Skala Pembagi Amount</em> agar bobot wᵢ menjadi lebih kecil.`;
+        status.innerHTML = `Langkah <strong>${state.miniIndex + 1}/${rec.langkah.length}</strong>: Mengisi <code>K(${aktif.i}, ${aktif.w}) = ${formatAngkaDP(aktif.nilai)}</code> (${aktif.keputusan.toUpperCase()}): ${escapeHTML(sanitasiAlasanDP(aktif.alasan))}`;
       }
-    } else {
-      status.innerHTML = `Langkah <strong>${state.miniIndex + 1}/${rec.langkah.length}</strong>: Mengisi <code>K(${aktif.i}, ${aktif.w}) = ${formatAngkaDP(aktif.nilai)}</code> (${aktif.keputusan.toUpperCase()}): ${escapeHTML(sanitasiAlasanDP(aktif.alasan))}`;
     }
   }
 

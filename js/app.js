@@ -34,13 +34,86 @@
 
     // Mini DP visualizer
     miniData: DS.buatDataMiniVisualizer(),
+    miniW: 7,
+    miniMode: "static", // "static" | "dataset"
     miniRekaman: null,
     miniIndex: -1,
     miniTimer: null
   };
 
-  // Helper DOM
+  // Helper DOM & pemformatan
   const $ = (id) => document.getElementById(id);
+
+  function escapeHTML(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatAngkaDP(val) {
+    if (!Number.isFinite(val)) return String(val);
+    const bersih = Math.round(val * 100) / 100;
+    return Number.isInteger(bersih) ? String(bersih) : bersih.toFixed(2).replace(/\.?0+$/, "");
+  }
+
+  function sanitasiAlasanDP(teks) {
+    if (typeof teks !== "string") return "";
+    return teks.replace(/\d+\.\d{3,}/g, (match) => formatAngkaDP(parseFloat(match)));
+  }
+
+  function buatSampelMiniDariDataset(items) {
+    const valid = (items || []).filter(
+      (p) => p && Number.isFinite(p.bobot) && p.bobot >= 1 && Number.isFinite(p.keuntungan)
+    );
+    if (!valid.length) return null;
+
+    // Prioritaskan 5 transaksi pertama dengan bobot 1 <= w_i <= 5
+    let terpilih = valid.filter((p) => p.bobot <= 5).slice(0, 5);
+    let targetW = 7;
+
+    if (terpilih.length < 5) {
+      // Fallback: ambil 5 transaksi dengan bobot terkecil (jaga urutan asli bila seri)
+      terpilih = valid
+        .map((p, idx) => ({ p, idx }))
+        .sort((a, b) => a.p.bobot - b.p.bobot || a.idx - b.idx)
+        .slice(0, 5)
+        .map((x) => x.p);
+      const maxBobot = Math.max(...terpilih.map((p) => Math.round(p.bobot)));
+      targetW = Math.min(10, Math.max(7, maxBobot + 1));
+    } else {
+      // Jika total 5 bobot <= 7, sesuaikan W agar tetap ada variasi AMBIL & LEWATI
+      const jumlahBobot = terpilih.reduce((acc, p) => acc + Math.round(p.bobot), 0);
+      if (jumlahBobot <= 7) {
+        targetW = Math.max(4, jumlahBobot - 1);
+      }
+    }
+
+    const miniData = terpilih.map((p) => ({
+      nama: `Tx #${p.id}`,
+      bobot: Math.round(p.bobot),
+      keuntungan: Math.round(p.keuntungan * 100) / 100
+    }));
+
+    return { data: miniData, W: targetW };
+  }
+
+  function perbaruiJudulVisualizer(n, W) {
+    const container = $("mini-dp-container");
+    if (!container) return;
+    const card = container.closest("section, .card") || container.parentElement;
+    if (!card) return;
+    const heading = Array.from(card.querySelectorAll("h2, h3, h4")).find((el) =>
+      el.textContent.includes("Cara Kerja Tabel DP 0/1 Knapsack")
+    );
+    if (heading) {
+      heading.textContent = heading.textContent.replace(
+        /\(\s*\d+\s*Produk\s*,\s*W\s*=\s*\d+\s*\)/i,
+        `(${n} Produk, W = ${W})`
+      );
+    }
+  }
 
   function perbaruiStatusHeader() {
     const dot = $("status-dot");
@@ -425,11 +498,30 @@
     }
   }
 
-  // Mini DP Table Visualizer (5 produk, W=7)
-  function initVisualizer() {
-    const W = 7;
-    state.miniRekaman = K.rekamLangkahDP(state.miniData, W);
+  // Mini DP Table Visualizer (dinamis mengikuti dataset CSV atau Contoh Statis)
+  function initVisualizer(modeTarget) {
+    stopAutoMini();
+    if (modeTarget) state.miniMode = modeTarget;
+
+    if (state.miniMode === "dataset" && state.isRealCSV) {
+      const sampelMini = buatSampelMiniDariDataset(state.sumberRaw);
+      if (sampelMini) {
+        state.miniData = sampelMini.data;
+        state.miniW = sampelMini.W;
+      } else {
+        state.miniMode = "static";
+        state.miniData = DS.buatDataMiniVisualizer();
+        state.miniW = 7;
+      }
+    } else {
+      state.miniMode = "static";
+      state.miniData = DS.buatDataMiniVisualizer();
+      state.miniW = 7;
+    }
+
+    state.miniRekaman = K.rekamLangkahDP(state.miniData, state.miniW);
     state.miniIndex = -1;
+    perbaruiJudulVisualizer(state.miniData.length, state.miniW);
     renderVisualizer();
   }
 
@@ -455,32 +547,58 @@
 
     const setJalur = selesai ? new Set(rec.jalur) : new Set();
 
-    let html = `<div class="table-wrap"><table class="dp-grid"><thead><tr><th class="left">Produk (w, v)</th>`;
+    const namaFile = escapeHTML(state.sumberNama.replace(/^Dataset Asli:\s*/, ""));
+    const infoSumber =
+      state.miniMode === "dataset" && state.isRealCSV
+        ? `<span class="badge badge-ok">Sampel CSV</span> <span style="color:var(--text-subtle);">${namaFile} (skala ÷${state.faktorSkala}, W=${rec.W}, ${rec.langkah.length} langkah)</span>`
+        : `<span class="badge" style="border:1px solid var(--text-subtle);color:var(--text-subtle);">Contoh Statis</span> <span style="color:var(--text-subtle);">${rec.n} produk bawaan (W=${rec.W}, ${rec.langkah.length} langkah)</span>`;
+
+    const tombolSumber = state.isRealCSV
+      ? `<button type="button" id="btn-mini-source-toggle" style="padding:4px 10px;border-radius:6px;border:1px solid var(--text-subtle);background:transparent;color:inherit;font-size:0.8rem;cursor:pointer;">${state.miniMode === "dataset" ? "Lihat Contoh Statis" : "Pakai Sampel CSV"}</button>`
+      : `<button type="button" id="btn-mini-source-toggle" disabled title="Unggah creditcard.csv terlebih dahulu" style="padding:4px 10px;border-radius:6px;border:1px solid var(--text-subtle);background:transparent;color:inherit;font-size:0.8rem;opacity:0.5;cursor:not-allowed;">Pakai Sampel CSV</button>`;
+
+    let html = `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:0.85rem;"><div>${infoSumber}</div>${tombolSumber}</div>`;
+    html += `<div class="table-wrap"><table class="dp-grid"><thead><tr><th class="left">Produk (w, v)</th>`;
     for (let w = 0; w <= rec.W; w++) html += `<th>w=${w}</th>`;
     html += `</tr></thead><tbody>`;
 
     for (let i = 0; i <= rec.n; i++) {
-      const label = i === 0 ? "i=0 (Kosong)" : `${i}. ${state.miniData[i - 1].nama} (${state.miniData[i - 1].bobot}, ${state.miniData[i - 1].keuntungan})`;
+      const item = state.miniData[i - 1];
+      const label =
+        i === 0
+          ? "i=0 (Kosong)"
+          : `${i}. ${escapeHTML(item.nama)} (${item.bobot}, ${formatAngkaDP(item.keuntungan)})`;
       html += `<tr><td class="left" style="font-weight:600;">${label}</td>`;
       for (let w = 0; w <= rec.W; w++) {
         const val = snap[i * stride + w];
         let cls = "";
         if (aktif && aktif.i === i && aktif.w === w) cls = "dp-cell-active";
         else if (setJalur.has(`${i},${w}`)) cls = "dp-cell-path";
-        html += `<td class="${cls}">${val < 0 ? "·" : val}</td>`;
+        html += `<td class="${cls}">${val < 0 ? "·" : formatAngkaDP(val)}</td>`;
       }
       html += `</tr>`;
     }
     html += `</tbody></table></div>`;
     container.innerHTML = html;
 
+    const toggleBtn = $("btn-mini-source-toggle");
+    if (toggleBtn && !toggleBtn.disabled) {
+      toggleBtn.addEventListener("click", () => {
+        initVisualizer(state.miniMode === "dataset" ? "static" : "dataset");
+      });
+    }
+
     if (state.miniIndex < 0) {
-      status.innerHTML = `Tabel dasar <code>K(0, w) = 0</code> dan <code>K(i, 0) = 0</code> siap diisi. Klik <strong>Langkah &rarr;</strong> atau <strong>Putar Otomatis</strong> untuk menjalankan simulasi.`;
+      status.innerHTML = `Tabel dasar <code>K(0, w) = 0</code> dan <code>K(i, 0) = 0</code> siap diisi (total <strong>${rec.langkah.length}</strong> langkah). Klik <strong>Langkah &rarr;</strong> atau <strong>Putar Otomatis</strong> untuk menjalankan simulasi.`;
     } else if (selesai) {
-      const nama = rec.produkTerpilih.map((idx) => state.miniData[idx].nama).join(", ");
-      status.innerHTML = `<strong>Selesai.</strong> Sel hijau menunjukkan jalur <em>backtracking</em> optimal: <strong>${nama}</strong> dengan total keuntungan <strong>${rec.maxProfit}</strong> (kapasitas W=${rec.W}).`;
+      if (rec.produkTerpilih.length) {
+        const nama = rec.produkTerpilih.map((idx) => escapeHTML(state.miniData[idx].nama)).join(", ");
+        status.innerHTML = `<strong>Selesai.</strong> Sel hijau menunjukkan jalur <em>backtracking</em> optimal: <strong>${nama}</strong> dengan total keuntungan <strong>${formatAngkaDP(rec.maxProfit)}</strong> (kapasitas W=${rec.W}).`;
+      } else {
+        status.innerHTML = `<strong>Selesai.</strong> Tidak ada sampel yang muat dalam kapasitas <strong>W=${rec.W}</strong> (total keuntungan <strong>0</strong>). Naikkan <em>Faktor Skala Pembagi Amount</em> agar bobot wᵢ menjadi lebih kecil.`;
+      }
     } else {
-      status.innerHTML = `Langkah <strong>${state.miniIndex + 1}/${rec.langkah.length}</strong>: Mengisi <code>K(${aktif.i}, ${aktif.w}) = ${aktif.nilai}</code> (${aktif.keputusan.toUpperCase()}): ${aktif.alasan}`;
+      status.innerHTML = `Langkah <strong>${state.miniIndex + 1}/${rec.langkah.length}</strong>: Mengisi <code>K(${aktif.i}, ${aktif.w}) = ${formatAngkaDP(aktif.nilai)}</code> (${aktif.keputusan.toUpperCase()}): ${escapeHTML(sanitasiAlasanDP(aktif.alasan))}`;
     }
   }
 
@@ -524,6 +642,7 @@
       state.isRealCSV = true;
       state.sumberNama = `Dataset Asli: ${res.statistik.namaFile}`;
       perbaruiStatusHeader();
+      initVisualizer("dataset");
 
       msg.innerHTML = `Berhasil memuat <strong>${res.statistik.totalValid.toLocaleString("id-ID")}</strong> transaksi valid (dilewati: ${res.statistik.dilewatiFraud.toLocaleString("id-ID")} fraud <code>Class=1</code>, ${res.statistik.dilewatiNol.toLocaleString("id-ID")} nominal 0).`;
       progWrap.style.display = "none";
@@ -595,6 +714,9 @@
       state.faktorSkala = skalaBaru;
       state.sumberRaw = DS.terapkanSkalaUlang(state.sumberRaw, skalaBaru);
       perbaruiStatusHeader();
+      if (state.isRealCSV && state.miniMode === "dataset") {
+        initVisualizer("dataset");
+      }
     });
 
     // Upload CSV drag & drop + click
